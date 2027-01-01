@@ -10,15 +10,15 @@ import dev.brahmkshatriya.echo.models.toFeedPage
 @Extension("echo_lyrics_rmmrevival")
 val echo_lyrics_rmmrevival = extension {
     val endpoint by settings.text(
-        key = RmmRevivalSource.KEY_ENDPOINT,
+        key = RmmSource.KEY_ENDPOINT,
         title = "API endpoint",
         default = "",
         summary = "Leave blank for https://lyrics.rmmreviv.al/lyrics",
     )
     val lyricsSettings = LyricsSettings(
-        strings = mapOf(RmmRevivalSource.KEY_ENDPOINT to { endpoint.value }),
-        booleans = mapOf(),
-        ints = mapOf(),
+        strings = mapOf(RmmSource.KEY_ENDPOINT to { endpoint.value }),
+        booleans = emptyMap(),
+        ints = emptyMap(),
     )
     val source: LyricsSource = RmmSource()
 

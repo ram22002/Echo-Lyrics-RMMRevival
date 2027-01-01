@@ -39,7 +39,7 @@ internal class RmmSource : LyricsSource {
                 Lyrics(
                     id = "rmm:$trackId",
                     title = candidate.title,
-                    subtitle = candidate.artist + " • RMM Revival",
+                    subtitle = candidate.artist + " • Word-synced",
                     content = null,
                     extras = mapOf("id" to trackId.toString()),
                 )

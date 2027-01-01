@@ -13,7 +13,7 @@ class ExtensionTest {
         id = "echo_lyrics_rmmrevival"
         packageId = "dev.brahmkshatriya.echo.extension.echo_lyrics_rmmrevival"
         name = "RMM Revival"
-        version = "1.1.0"
+        version = "1.1.1"
         permissions { http("itunes.apple.com", "lyrics.rmmreviv.al") }
     }
 

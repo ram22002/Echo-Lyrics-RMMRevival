@@ -1,10 +1,8 @@
 package dev.brahmkshatriya.echo.extension
 
-import dev.brahmkshatriya.echo.common.models.Lyrics
-import dev.brahmkshatriya.echo.common.models.Track
-import dev.brahmkshatriya.echo.common.settings.Setting
-import dev.brahmkshatriya.echo.common.settings.SettingTextInput
-import dev.brahmkshatriya.echo.common.settings.Settings
+import dev.brahmkshatriya.echo.models.Lyrics
+import io.ktor.client.HttpClient
+import dev.brahmkshatriya.echo.models.Track
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -15,13 +13,13 @@ internal class RmmSource : LyricsSource {
 
     private val throttle = Throttle(400)
 
-    override suspend fun search(track: Track, settings: Settings?): List<Lyrics> {
+    override suspend fun search(http: HttpClient, track: Track, settings: LyricsSettings?): List<Lyrics> {
         val query = track.query()
         if (query.title.isBlank() || query.artist.isBlank()) return emptyList()
         throttle.await()
         val term = Http.encode(track.title + " " + query.artist)
         val body = runCatching {
-            Http.get("https://itunes.apple.com/search?term=$term&entity=song&limit=5")
+            Http.get(http, "https://itunes.apple.com/search?term=$term&entity=song&limit=5")
         }.getOrNull() ?: return emptyList()
         val results = runCatching {
             Http.json(body).obj()?.arr("results").objects()
@@ -42,18 +40,18 @@ internal class RmmSource : LyricsSource {
                     id = "rmm:$trackId",
                     title = candidate.title,
                     subtitle = candidate.artist + " • RMM Revival",
-                    lyrics = null,
+                    content = null,
                     extras = mapOf("id" to trackId.toString()),
                 )
             }
     }
 
-    override suspend fun load(lyrics: Lyrics, settings: Settings?): Lyrics {
+    override suspend fun load(http: HttpClient, lyrics: Lyrics, settings: LyricsSettings?): Lyrics {
         val id = lyrics.extras["id"] ?: throw LyricsException("RMM candidate is missing its Apple track id")
         val base = settings?.getString(KEY_ENDPOINT)?.trim().orEmpty().ifEmpty { BASE_URL }
         throttle.await()
         val body = try {
-            Http.get(base + "?id=" + Http.encode(id))
+            Http.get(http, base + "?id=" + Http.encode(id))
         } catch (error: HttpException) {
             if (error.code == 404) throw LyricsException("RMM Revival has no lyrics for this track")
             throw error
@@ -61,10 +59,10 @@ internal class RmmSource : LyricsSource {
         val root = Http.json(body).obj() ?: throw LyricsException("Empty RMM response")
         if (root.bool("hasLyrics") != true) throw LyricsException("RMM Revival reports no lyrics for this track")
         val payload = payload(root) ?: throw LyricsException("RMM Revival returned no usable lyrics")
-        return lyrics.copy(lyrics = payload)
+        return lyrics.copy(content = payload)
     }
 
-    private fun payload(root: JsonObject): Lyrics.Lyric? {
+    private fun payload(root: JsonObject): Lyrics.Content? {
         val ttml = root.str("ttml")
         if (!ttml.isNullOrBlank()) {
             val lines = Ttml.parse(ttml)
@@ -96,14 +94,5 @@ internal class RmmSource : LyricsSource {
     companion object {
         const val KEY_ENDPOINT = "endpoint"
         private const val BASE_URL = "https://lyrics.rmmreviv.al/lyrics"
-
-        fun settings(): List<Setting> = listOf(
-            SettingTextInput(
-                title = "API endpoint",
-                key = KEY_ENDPOINT,
-                summary = "Leave blank for https://lyrics.rmmreviv.al/lyrics",
-                defaultValue = "",
-            ),
-        )
     }
 }
